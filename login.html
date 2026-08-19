@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Z-Station — Terminal Access</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html,body{ background:#04050a; }
+
+  /* ---- CRT scanline + vignette overlay ---- */
+  #crt-overlay{
+    position:fixed; inset:0; z-index:80; pointer-events:none;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0,229,255,0.035) 0px,
+        rgba(0,229,255,0.035) 1px,
+        transparent 2px,
+        transparent 3px
+      ),
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+    mix-blend-mode: screen;
+  }
+  #crt-overlay::after{
+    content:"";
+    position:absolute; inset:0;
+    background:linear-gradient(rgba(0,229,255,0.06), transparent);
+    height:120px;
+    animation: scanSweep 5.5s linear infinite;
+  }
+  @keyframes scanSweep{
+    0%{ transform: translateY(-120px); }
+    100%{ transform: translateY(100vh); }
+  }
+
+  #term-wrap{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    z-index:60; padding:20px;
+  }
+
+  .term-box{
+    width:min(560px, 94vw);
+    background: rgba(6,9,16,0.82);
+    border:1px solid var(--neon-cyan-dim);
+    border-radius:12px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 0 1px rgba(0,229,255,0.06), 0 0 60px rgba(0,229,255,0.09), 0 30px 70px rgba(0,0,0,0.6);
+    overflow:hidden;
+  }
+  .term-titlebar{
+    display:flex; align-items:center; gap:8px;
+    padding:10px 14px;
+    background: rgba(255,255,255,0.03);
+    border-bottom:1px solid var(--glass-border);
+    font-family: var(--font-mono);
+    font-size:11px;
+    color: var(--text-dim);
+    letter-spacing:0.06em;
+  }
+  .term-dot{ width:9px; height:9px; border-radius:50%; }
+  .term-dot.r{ background:#ff5c5c; }
+  .term-dot.y{ background:#ffc857; }
+  .term-dot.g{ background:#4ade80; }
+  .term-titlebar span.path{ margin-left:auto; opacity:0.7; }
+
+  .term-body{
+    padding:28px 26px 30px;
+    font-family: var(--font-mono);
+    font-size:13.5px;
+    color: var(--neon-cyan);
+    min-height: 260px;
+  }
+
+  .term-line{
+    opacity:0; transform:translateY(3px);
+    animation: lineIn 0.35s forwards;
+    margin-bottom:9px;
+    line-height:1.5;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  @keyframes lineIn{ to{ opacity:1; transform:none; } }
+  .term-line .ok{ color: var(--success); }
+  .term-line .tag{ color: var(--text-faint); }
+  .term-line.accent{ color:#fff; }
+  .term-line.success{ color: var(--success); }
+  .term-line.warn{ color: var(--danger); }
+
+  .term-cursor{
+    display:inline-block; width:8px; height:14px;
+    background: var(--neon-cyan);
+    vertical-align:-2px;
+    animation: blink 0.9s steps(1) infinite;
+    margin-left:2px;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  /* ---- Glitch title ---- */
+  .glitch{
+    position:relative;
+    font-family: var(--font-display);
+    font-weight:900;
+    letter-spacing:2px;
+    color:#fff;
+    text-shadow: 0 0 18px rgba(0,229,255,0.5);
+  }
+  .glitch::before, .glitch::after{
+    content: attr(data-text);
+    position:absolute; left:0; top:0; width:100%;
+    overflow:hidden;
+    background: transparent;
+  }
+  .glitch::before{
+    color: var(--neon-cyan);
+    animation: glitchTop 3.2s infinite linear alternate-reverse;
+    clip-path: inset(0 0 60% 0);
+  }
+  .glitch::after{
+    color: var(--neon-violet);
+    animation: glitchBot 2.6s infinite linear alternate-reverse;
+    clip-path: inset(60% 0 0 0);
+  }
+  @keyframes glitchTop{
+    0%{ transform:translate(0,0); }
+    20%{ transform:translate(-2px,-1px); }
+    40%{ transform:translate(2px,1px); }
+    60%{ transform:translate(-1px,0); }
+    80%{ transform:translate(1px,-1px); }
+    100%{ transform:translate(0,0); }
+  }
+  @keyframes glitchBot{
+    0%{ transform:translate(0,0); }
+    25%{ transform:translate(2px,1px); }
+    50%{ transform:translate(-2px,0); }
+    75%{ transform:translate(1px,-1px); }
+    100%{ transform:translate(0,0); }
+  }
+
+  /* ---- Name entry prompt ---- */
+  #id-form{
+    margin-top:6px;
+    opacity:0; max-height:0; overflow:hidden;
+    transition: opacity 0.5s ease;
+  }
+  #id-form.show{ opacity:1; max-height:400px; }
+
+  .prompt-row{
+    display:flex; align-items:center; gap:8px;
+    background: rgba(255,255,255,0.03);
+    border:1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    padding:12px 14px;
+    margin-top:14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .prompt-row:focus-within{
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 0 3px rgba(0,229,255,0.08);
+  }
+  .prompt-row .sym{ color: var(--neon-violet); font-weight:700; }
+  .prompt-row input{
+    flex:1; background:transparent; border:none; outline:none;
+    color:#fff; font-family: var(--font-mono); font-size:14px;
+    letter-spacing:0.02em;
+  }
+  .prompt-row input::placeholder{ color: var(--text-faint); }
+
+  #term-submit{
+    width:100%; margin-top:16px;
+    padding:13px 16px;
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-violet));
+    color:#04050a; font-weight:700; font-size:13px;
+    font-family: var(--font-mono);
+    letter-spacing:0.08em; text-transform:uppercase;
+    border-radius: var(--radius-sm);
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+  }
+  #term-submit:hover{ transform:translateY(-2px); box-shadow:0 10px 26px rgba(0,229,255,0.25); }
+  #term-submit:disabled{ opacity:0.4; cursor:default; transform:none; box-shadow:none; }
+
+  #id-hint{
+    margin-top:10px; font-size:11px; color: var(--text-faint);
+    letter-spacing:0.04em;
+  }
+
+  .back-link{
+    display:block; text-align:center; margin-top:18px;
+    font-family: var(--font-mono); font-size:11px;
+    color: var(--text-faint); letter-spacing:0.06em;
+  }
+  .back-link:hover{ color: var(--text-dim); }
+
+  @media (max-width:520px){
+    .term-body{ font-size:12.5px; padding:22px 18px 26px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-grid"></div>
+<div id="crt-overlay"></div>
+
+<div id="term-wrap">
+  <div class="term-box">
+    <div class="term-titlebar">
+      <span class="term-dot r"></span>
+      <span class="term-dot y"></span>
+      <span class="term-dot g"></span>
+      <span class="path" id="term-path">zstation@core:~</span>
+    </div>
+    <div class="term-body" id="term-body">
+      <!-- boot lines injected here -->
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const LOCAL_STATE_KEY = "zstation_profile_v1";
+  const body = document.getElementById("term-body");
+  const termPath = document.getElementById("term-path");
+
+  function addLine(html, opts){
+    opts = opts || {};
+    const line = document.createElement("div");
+    line.className = "term-line" + (opts.cls ? " " + opts.cls : "");
+    line.innerHTML = html;
+    body.appendChild(line);
+    return line;
+  }
+
+  const bootLines = [
+    { html: '<span class="tag">[boot]</span> INITIALIZING Z-STATION KERNEL <span class="ok">[OK]</span>' },
+    { html: '<span class="tag">[boot]</span> MOUNTING NEURAL INTERFACE MODULES <span class="ok">[OK]</span>' },
+    { html: '<span class="tag">[net]</span>&nbsp; ESTABLISHING SECURE UPLINK <span class="ok">[OK]</span>' },
+    { html: '<span class="tag">[auth]</span> DECRYPTING SESSION PROTOCOL <span class="ok">[OK]</span>' },
+    { html: '<span class="glitch" data-text="Z-STATION" style="font-size:26px; display:block; margin:14px 0 2px;">Z-STATION</span>', raw:true },
+    { html: 'AWAITING USER IDENTIFICATION<span class="term-cursor"></span>' },
+  ];
+
+  let i = 0;
+  function stepBoot(){
+    if(i < bootLines.length){
+      addLine(bootLines[i].html);
+      i++;
+      setTimeout(stepBoot, i === bootLines.length ? 500 : 380);
+    } else {
+      showIdForm();
+    }
+  }
+
+  function showIdForm(){
+    // remove the trailing cursor from the last boot line
+    const last = body.querySelectorAll(".term-line");
+    const lastCursor = last[last.length-1].querySelector(".term-cursor");
+    if(lastCursor) lastCursor.remove();
+
+    const form = document.createElement("div");
+    form.id = "id-form";
+    form.innerHTML = `
+      <div class="prompt-row">
+        <span class="sym">&gt;</span>
+        <input id="id-input" type="text" placeholder="type your name to authenticate" maxlength="24" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="id-hint">PRESS ENTER OR TAP AUTHENTICATE TO CONTINUE</div>
+      <button id="term-submit" type="button" disabled>Authenticate</button>
+      <a href="index.html" class="back-link">&larr; back to site</a>
+    `;
+    body.appendChild(form);
+    requestAnimationFrame(()=> form.classList.add("show"));
+
+    const input = document.getElementById("id-input");
+    const btn = document.getElementById("term-submit");
+    setTimeout(()=> input.focus(), 400);
+
+    input.addEventListener("input", ()=>{
+      btn.disabled = input.value.trim().length === 0;
+    });
+    input.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter" && input.value.trim().length){ submit(); }
+    });
+    btn.addEventListener("click", submit);
+
+    function submit(){
+      const name = input.value.trim().slice(0, 24);
+      if(!name) return;
+      input.disabled = true;
+      btn.disabled = true;
+      form.style.opacity = "0.35";
+      runAccessSequence(name);
+    }
+  }
+
+  function runAccessSequence(name){
+    termPath.textContent = "zstation@core:~$ authenticate --user=\"" + name + "\"";
+
+    const seq = [
+      { html: '<span class="tag">[auth]</span> RUNNING IDENTITY CHECK<span class="term-cursor"></span>', delay: 500 },
+      { html: '<span class="tag">[auth]</span> CROSS-REFERENCING NEURAL SIGNATURE <span class="ok">[OK]</span>', delay: 650 },
+      { html: '<span class="tag">[auth]</span> ACCESS GRANTED', cls:"success", delay: 550 },
+      { html: 'WELCOME, ' + escapeHtml(name.toUpperCase()), cls:"accent", delay: 550 },
+      { html: '<span class="tag">[sys]</span>&nbsp; LAUNCHING DASHBOARD<span class="term-cursor"></span>', delay: 700 },
+    ];
+
+    let idx = 0;
+    function step(){
+      if(idx > 0){
+        const prevLines = body.querySelectorAll(".term-line");
+        const prevCursor = prevLines[prevLines.length-1] ? prevLines[prevLines.length-1].querySelector(".term-cursor") : null;
+        if(prevCursor) prevCursor.remove();
+      }
+      if(idx < seq.length){
+        addLine(seq[idx].html, { cls: seq[idx].cls });
+        body.scrollTop = body.scrollHeight;
+        const d = seq[idx].delay;
+        idx++;
+        setTimeout(step, d);
+      } else {
+        persistUser(name);
+        setTimeout(()=>{ window.location.href = "dashboard.html"; }, 350);
+      }
+    }
+    step();
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function persistUser(name){
+    let state = null;
+    try{
+      const raw = localStorage.getItem(LOCAL_STATE_KEY);
+      if(raw) state = JSON.parse(raw);
+    }catch(e){ state = null; }
+
+    if(state && typeof state === "object"){
+      state.username = name;
+    } else {
+      state = {
+        username: name,
+        userId: null,
+        xp: 0,
+        level: 1,
+        streak: 0,
+        lastActiveDate: null,
+        missions: { date: null, list: [] },
+        badges: [],
+        aiUsage: { date: null, count: 0 },
+        totalSessions: 0,
+        settings: { timerMinutes: 25, accent: "cyan" },
+        sessionLog: [],
+        subjects: {},
+        quizLog: []
+      };
+    }
+
+    try{
+      localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(state));
+      sessionStorage.setItem("studyOS_newUserWelcome", "1");
+    }catch(e){ /* storage unavailable — dashboard will fall back to its own name prompt */ }
+  }
+
+  document.addEventListener("DOMContentLoaded", stepBoot);
+})();
+</script>
+
+</body>
+</html>

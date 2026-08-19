@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study OS — Admin</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .admin-wrap{ max-width:1200px; margin:0 auto; padding:32px 20px 80px; }
+  .admin-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:28px; flex-wrap:wrap; gap:12px; }
+  .admin-title{ font-family:var(--font-display); font-size:1.4rem; letter-spacing:0.03em; }
+  .stat-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:28px; }
+  .stat-card{ background:var(--glass); border:1px solid var(--glass-border); border-radius:var(--radius); padding:18px; }
+  .stat-card .num{ font-family:var(--font-display); font-size:1.8rem; color:var(--accent); }
+  .stat-card .label{ color:var(--text-dim); font-size:0.8rem; margin-top:4px; }
+  .admin-panel{ background:var(--glass); border:1px solid var(--glass-border); border-radius:var(--radius); padding:20px; margin-bottom:24px; }
+  .admin-panel h3{ font-family:var(--font-display); font-size:1rem; margin-bottom:14px; }
+  table{ width:100%; border-collapse:collapse; font-size:0.85rem; }
+  th{ text-align:left; color:var(--text-dim); font-weight:500; padding:8px 10px; border-bottom:1px solid var(--glass-border); }
+  td{ padding:8px 10px; border-bottom:1px solid var(--glass-border); }
+  tr:hover td{ background:var(--glass-strong); }
+  .badge-role{ font-size:0.7rem; padding:2px 8px; border-radius:20px; background:var(--glass-strong); }
+  .badge-role.admin{ color:var(--neon-gold); }
+  .badge-banned{ color:var(--danger); font-size:0.75rem; }
+  input#search-users{ width:100%; max-width:320px; padding:8px 12px; border-radius:var(--radius-sm); border:1px solid var(--glass-border); background:var(--bg-panel); color:var(--text-primary); margin-bottom:14px; }
+  button.mini-btn{ font-size:0.75rem; padding:4px 10px; border-radius:8px; border:1px solid var(--glass-border); background:var(--glass-strong); color:var(--text-primary); cursor:pointer; }
+  button.mini-btn.danger{ color:var(--danger); border-color:var(--danger); }
+  #admin-denied{ display:none; text-align:center; padding:80px 20px; color:var(--text-dim); }
+</style>
+</head>
+<body>
+
+<div id="bg-grid"></div>
+
+<div id="admin-denied">
+  <h2 style="font-family:var(--font-display); margin-bottom:10px;">🔒 Admin access only</h2>
+  <p>You don't have permission to view this page.</p>
+  <p style="margin-top:16px;"><a href="dashboard.html" style="color:var(--accent);">← Back to dashboard</a></p>
+</div>
+
+<div id="admin-content" style="display:none;">
+  <div class="admin-wrap">
+    <div class="admin-header">
+      <div class="admin-title">🛠️ Study OS — Admin</div>
+      <div>
+        <a href="dashboard.html" style="color:var(--text-dim); margin-right:16px; font-size:0.85rem;">← Dashboard</a>
+        <button class="mini-btn" id="btn-admin-logout">Log out</button>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="stat-grid">
+      <div class="stat-card"><div class="num" id="stat-total-users">—</div><div class="label">Total users</div></div>
+      <div class="stat-card"><div class="num" id="stat-active-today">—</div><div class="label">Active today</div></div>
+      <div class="stat-card"><div class="num" id="stat-avg-xp">—</div><div class="label">Average XP</div></div>
+      <div class="stat-card"><div class="num" id="stat-sessions">—</div><div class="label">Study sessions logged</div></div>
+    </div>
+
+    <div class="admin-panel">
+      <h3>All users</h3>
+      <input id="search-users" type="text" placeholder="Search by username…">
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Username</th><th>Role</th><th>XP</th><th>Level</th><th>Streak</th>
+              <th>Joined</th><th>Last active</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body">
+            <tr><td colspan="9" style="color:var(--text-dim);">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="supabase-config.js"></script>
+<script>
+let allUsers = [];
+
+async function initAdmin(){
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  if(!user){ window.location.href = "login.html"; return; }
+
+  const { data: myProfile } = await supabaseClient.from("profiles").select("role").eq("id", user.id).single();
+  if(!myProfile || myProfile.role !== "admin"){
+    document.getElementById("admin-denied").style.display = "block";
+    return;
+  }
+
+  document.getElementById("admin-content").style.display = "block";
+  await loadUsers();
+
+  document.getElementById("btn-admin-logout").addEventListener("click", async ()=>{
+    await supabaseClient.auth.signOut();
+    window.location.href = "login.html";
+  });
+
+  document.getElementById("search-users").addEventListener("input", (e)=>{
+    renderUsers(e.target.value.trim().toLowerCase());
+  });
+}
+
+async function loadUsers(){
+  const { data: users, error } = await supabaseClient
+    .from("profiles")
+    .select("id, username, role, xp, level_name, streak_count, created_at, last_active, banned")
+    .order("created_at", { ascending: false });
+
+  if(error){
+    document.getElementById("users-table-body").innerHTML =
+      `<tr><td colspan="9" style="color:var(--danger);">Failed to load users: ${error.message}</td></tr>`;
+    return;
+  }
+
+  allUsers = users || [];
+
+  const { count: sessionCount } = await supabaseClient
+    .from("study_sessions")
+    .select("*", { count: "exact", head: true });
+
+  const today = new Date().toISOString().slice(0,10);
+  const activeToday = allUsers.filter(u => (u.last_active || "").slice(0,10) === today).length;
+  const avgXp = allUsers.length ? Math.round(allUsers.reduce((s,u)=> s + (u.xp||0), 0) / allUsers.length) : 0;
+
+  document.getElementById("stat-total-users").textContent = allUsers.length;
+  document.getElementById("stat-active-today").textContent = activeToday;
+  document.getElementById("stat-avg-xp").textContent = avgXp;
+  document.getElementById("stat-sessions").textContent = sessionCount ?? "—";
+
+  renderUsers("");
+}
+
+function renderUsers(filter){
+  const rows = allUsers
+    .filter(u => !filter || u.username.toLowerCase().includes(filter))
+    .map(u => `
+      <tr>
+        <td>${u.username}</td>
+        <td><span class="badge-role ${u.role==='admin'?'admin':''}">${u.role}</span></td>
+        <td>${u.xp}</td>
+        <td>${u.level_name}</td>
+        <td>${u.streak_count}🔥</td>
+        <td>${u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}</td>
+        <td>${u.last_active ? new Date(u.last_active).toLocaleString() : "—"}</td>
+        <td>${u.banned ? '<span class="badge-banned">Banned</span>' : '✅'}</td>
+        <td>
+          <button class="mini-btn ${u.banned?'':'danger'}" onclick="toggleBan('${u.id}', ${!u.banned})">
+            ${u.banned ? 'Unban' : 'Ban'}
+          </button>
+        </td>
+      </tr>
+    `).join("");
+
+  document.getElementById("users-table-body").innerHTML =
+    rows || `<tr><td colspan="9" style="color:var(--text-dim);">No users found.</td></tr>`;
+}
+
+async function toggleBan(userId, banned){
+  const { error } = await supabaseClient.from("profiles").update({ banned }).eq("id", userId);
+  if(error){ alert("Failed: " + error.message); return; }
+  await loadUsers();
+}
+
+document.addEventListener("DOMContentLoaded", initAdmin);
+</script>
+
+</body>
+</html>

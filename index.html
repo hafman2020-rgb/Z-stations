@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Z-Station  — Turn Studying Into a Game</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .creator-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin:0 auto 18px;
+    padding:6px 16px;
+    border-radius:999px;
+    background:linear-gradient(90deg, rgba(0,229,255,0.1), rgba(139,107,255,0.1));
+    border:1px solid var(--glass-border);
+    color:var(--text-dim);
+    font-family:var(--font-mono);
+    font-size:0.75rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    backdrop-filter:blur(6px);
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-grid"></div>
+
+<div class="landing-wrap">
+
+  <!-- NAV -->
+  <nav class="landing-nav">
+    <div class="landing-logo">
+      <div class="logo-chip">Z</div>
+      Z-Station
+    </div>
+    <a href="login.html" class="btn-ghost">Enter the Station →</a>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="creator-badge">✦ Created by Zhan</div>
+    <div class="eyebrow"><span class="tomato">🍅</span> Powered by the Pomodoro Focus Technique</div>
+    <h1>Turn study time into a<br><span class="grad">game you actually want to play.</span></h1>
+    <p class="sub">Z-Station blends <strong>focus sessions</strong>, XP, levels, missions, and an AI tutor into one system —
+    so every 25 minutes of work actually feels like progress, not a chore.</p>
+    <div class="hero-ctas">
+      <a href="login.html" class="btn-hero">Enter the Station →</a>
+      <a href="#features" class="btn-ghost">See how it works</a>
+    </div>
+
+    <div class="trust-bar">
+      <div class="trust-chip"><span class="dot"></span>5 Levels to climb</div>
+      <div class="trust-chip"><span class="dot"></span>Real Pomodoro timer</div>
+      <div class="trust-chip"><span class="dot"></span>Free, no signup required</div>
+    </div>
+
+    <!-- Orbit visual -->
+    <div class="hero-orbit-wrap">
+      <div class="hero-orbit-ring"></div>
+      <div class="hero-orbit-ring r2"></div>
+      <div class="hero-core-glow"></div>
+      <div class="hero-core-center">🧠</div>
+      <div class="hero-orbit-icon" style="--orbit-r:140px; animation-duration:9s;">🍅</div>
+      <div class="hero-orbit-icon" style="--orbit-r:140px; animation-duration:9s; animation-delay:-4.5s;">⚡</div>
+      <div class="hero-orbit-icon" style="--orbit-r:100px; animation-duration:6.5s;">🏆</div>
+      <div class="hero-orbit-icon" style="--orbit-r:100px; animation-duration:6.5s; animation-delay:-3.2s;">🔥</div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="section-title">One system. Everything connected.</div>
+    <div class="section-sub">Every feature feeds the same engine — nothing sits in isolation.</div>
+
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon tomato">🍅</div>
+        <h3>Pomodoro Focus Sessions</h3>
+        <p>Structured, timed focus sprints built on the world's most proven productivity method — work in short bursts, rest, repeat, and watch real progress add up.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">⚡</div>
+        <h3>XP & Leveling</h3>
+        <p>Every focus session, mission, and tutor chat earns real XP that pushes you up through five levels — from Beginner to Elite Mind.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🏆</div>
+        <h3>Daily Missions</h3>
+        <p>Fresh goals every day — study a set block, review notes, finish a quiz — each one unlocking bonus XP and badges.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🤖</div>
+        <h3>AI Study Tutor</h3>
+        <p>A tutor that responds to how you're actually studying — tired, unfocused, cramming for an exam — and adapts its advice to your real progress.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🔥</div>
+        <h3>Streaks & Badges</h3>
+        <p>Show up daily to build a streak, and unlock a growing badge collection as milestones stack up.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">📚</div>
+        <h3>Subjects & Practice Quizzes</h3>
+        <p>Six subjects, real practice questions, and a mastery tracker that flags exactly which topics need more work — down to the specific weak spot.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section>
+    <div class="section-title">Three steps in</div>
+    <div class="section-sub">No tutorial needed — it's built to be obvious.</div>
+    <div class="steps-row">
+      <div class="step-card reveal">
+        <div class="step-num">1</div>
+        <h4>Tap in — no signup</h4>
+        <p>Tell the OS your name once and it boots straight into your dashboard.</p>
+      </div>
+      <div class="step-card reveal">
+        <div class="step-num">2</div>
+        <h4>🍅 Start a focus session</h4>
+        <p>Run a Pomodoro timer, complete a mission, or ask the AI tutor a question.</p>
+      </div>
+      <div class="step-card reveal">
+        <div class="step-num">3</div>
+        <h4>Level up</h4>
+        <p>Watch your XP, streak, and badges grow — and the core visually evolve with you.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final-cta">
+    <h2><span class="tomato">🍅</span> Your next focus session is 25 minutes away.</h2>
+    <p>Stop studying alone in a blank tab. Start building a streak.</p>
+    <a href="login.html" class="btn-hero">Enter the Station →</a>
+  </section>
+
+</div>
+
+<div class="landing-footer">Z-Station  · Built for people who'd rather level up than burn out · Created by Zhan</div>
+
+<script>
+  const revealEls = document.querySelectorAll(".reveal");
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        entry.target.classList.add("in-view");
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el=> io.observe(el));
+</script>
+
+</body>
+</html>
